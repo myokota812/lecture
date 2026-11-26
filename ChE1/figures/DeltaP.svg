@@ -44,7 +44,7 @@
   <text x="200" y="190" font-size="14" font-weight="bold" fill="#ef4444">p · πr²</text>
 
   <!-- 1. 圧力による力 (右側面) -->
-  <line x1="505" y1="200" x2="580" y2="200" stroke="#ef4444" stroke-width="3" marker-end="url(#arrow-red)" />
+  <line x1="580" y1="200" x2="505" y2="200" stroke="#ef4444" stroke-width="3" marker-end="url(#arrow-red)" />
   <text x="515" y="190" font-size="14" font-weight="bold" fill="#ef4444">(p + dp) · πr²</text>
 
   <!-- 2. 粘性摩擦力 (上下の側面：せん断応力 τ) -->
