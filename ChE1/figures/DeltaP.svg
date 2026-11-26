@@ -51,8 +51,8 @@
   <line x1="440" y1="140" x2="360" y2="140" stroke="#047857" stroke-width="3" marker-end="url(#arrow)" />
   <text x="375" y="125" font-size="14" font-weight="bold" fill="#047857">τ · 2πr · dz</text>
 
-  #<line x1="360" y1="260" x2="440" y2="260" stroke="#047857" stroke-width="3" marker-end="url(#arrow)" />
-  #<text x="375" y="280" font-size="14" font-weight="bold" fill="#047857">τ · 2πr · dz</text>
+  <line x1="440" y1="260" x2="360" y2="260" stroke="#047857" stroke-width="3" marker-end="url(#arrow)" />
+  <text x="375" y="280" font-size="14" font-weight="bold" fill="#047857">τ · 2πr · dz</text>
 
   <!-- タイトル -->
   <text x="400" y="35" text-anchor="middle" font-size="18" font-weight="bold" fill="#1e293b">微小円筒流体要素に働く力のつりあい</text>
