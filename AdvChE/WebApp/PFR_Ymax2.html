@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PFR 逐次反応 最大収率 Y_{B,max}(T) & κ(T) シミュレータ</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --border: #e2e8f0;
+      --ref: #dc2626;
+      --iso: #0d9488;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+    }
+    header h1 {
+      margin: 0 0 4px;
+      font-size: 1.2rem;
+      font-weight: 700;
+    }
+    header p {
+      margin: 0;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+    .container {
+      max-width: 1220px;
+      margin: 20px auto;
+      padding: 0 16px;
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 900px) {
+      .container {
+        grid-template-columns: 1fr;
+      }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    }
+    .card h2 {
+      margin: 0 0 14px;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+    .control-group {
+      margin-bottom: 18px;
+    }
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 6px;
+      font-size: 0.92rem;
+    }
+    .val-badge {
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+    .fixed-badge {
+      font-weight: 700;
+      color: #334155;
+      background: #f1f5f9;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .ticks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .preset-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    button {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      border-radius: 7px;
+      padding: 5px 9px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    button:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .sub-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .input-mini label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .input-mini input {
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 0.88rem;
+    }
+    .formula-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.8rem;
+      color: #334155;
+      margin-top: 12px;
+      overflow-x: auto;
+    }
+    .formula-box div + div {
+      margin-top: 4px;
+    }
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 650px) {
+      .stats-bar {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+    .stat {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+    }
+    .stat .label {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .stat .num {
+      font-size: 1.02rem;
+      font-weight: 700;
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+    .charts-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .chart-card-inner {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      background: #ffffff;
+    }
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .chart-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+    .chart-wrap {
+      position: relative;
+      height: 300px;
+      width: 100%;
+    }
+    .regime-note {
+      margin-top: 14px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      border-left: 4px solid var(--accent);
+      font-size: 0.86rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>等温PFR逐次反応（A → B → C）：最大収率 Y<sub>B,max</sub>(T) &amp; κ(T) シミュレータ</h1>
+    <p>基準温度 T<sub>0</sub> = 300 K 固定、頻度因子比 A<sub>1</sub>/A<sub>2</sub> と活性化エネルギー差 E<sub>1</sub> − E<sub>2</sub> の影響可視化</p>
+  </header>
+
+  <div class="container">
+    <!-- 左パネル：パラメータ操作 -->
+    <aside class="card">
+      <h2>パラメータ設定</h2>
+
+      <div class="control-group">
+        <div class="control-header">
+          <label for="ratioSlider">頻度因子比 <strong>A<sub>1</sub> / A<sub>2</sub></strong> [-]</label>
+          <span class="val-badge" id="ratioVal">2.0</span>
+        </div>
+        <input id="ratioSlider" type="range" min="0.1" max="10.0" step="0.1" value="2.0" />
+        <div class="ticks">
+          <span>0.1</span>
+          <span>5.0</span>
+          <span>10.0</span>
+        </div>
+        <div class="preset-row">
+          <button type="button" data-ratio="0.5">A₁/A₂ = 0.5</button>
+          <button type="button" data-ratio="1.0">A₁/A₂ = 1.0</button>
+          <button type="button" data-ratio="2.0">A₁/A₂ = 2.0</button>
+          <button type="button" data-ratio="5.0">A₁/A₂ = 5.0</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <div class="control-header">
+          <label for="deltaESlider"><strong>E<sub>1</sub> − E<sub>2</sub></strong> [kJ/mol]</label>
+          <span class="val-badge" id="deltaEVal">0.0 kJ/mol</span>
+        </div>
+        <input id="deltaESlider" type="range" min="-80" max="80" step="1" value="0" />
+        <div class="ticks">
+          <span>-80 (E<sub>1</sub>&lt;E<sub>2</sub>)</span>
+          <span>0</span>
+          <span>+80 (E<sub>1</sub>&gt;E<sub>2</sub>)</span>
+        </div>
+        <div class="preset-row">
+          <button type="button" data-de="-40">E₁−E₂ = -40</button>
+          <button type="button" data-de="0">E₁−E₂ = 0</button>
+          <button type="button" data-de="40">E₁−E₂ = +40</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <div class="control-header">
+          <span>基準温度 <strong>T<sub>0</sub></strong>（固定）</span>
+          <span class="fixed-badge" id="t0FixedVal">300 K</span>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <div class="control-header">
+          <label>表示温度範囲 [K]</label>
+        </div>
+        <div class="sub-grid">
+          <div class="input-mini">
+            <label for="tminInput">最小温度 T<sub>min</sub> [K]</label>
+            <input id="tminInput" type="number" min="50" max="900" step="10" value="220" />
+          </div>
+          <div class="input-mini">
+            <label for="tmaxInput">最大温度 T<sub>max</sub> [K]</label>
+            <input id="tmaxInput" type="number" min="100" max="1200" step="10" value="500" />
+          </div>
+        </div>
+      </div>
+
+      <div class="formula-box">
+        <div><strong>使用式（R = 8.314 J/(mol·K), T<sub>0</sub> = 300 K）：</strong></div>
+        <div>κ(T) = (A<sub>1</sub>/A<sub>2</sub>) · exp[ −(E<sub>1</sub> − E<sub>2</sub>) / (R · T) ]</div>
+        <div>Y<sub>B,max</sub>(T) = κ(T)<sup>1 / (1 − κ(T))</sup> &nbsp;(κ → 1 で 1/e ≈ 0.3679)</div>
+      </div>
+    </aside>
+
+    <!-- 右パネル：数値サマリとグラフ -->
+    <main class="card">
+      <div class="stats-bar">
+        <div class="stat">
+          <div class="label">T<sub>0</sub> = 300 K での κ(300)</div>
+          <div class="num" id="statKappaT0">-</div>
+        </div>
+        <div class="stat">
+          <div class="label">T<sub>0</sub> = 300 K での Y<sub>B,max</sub></div>
+          <div class="num" id="statYbT0">-</div>
+        </div>
+        <div class="stat">
+          <div class="label">T<sub>min</sub> / T<sub>max</sub> の Y<sub>B,max</sub></div>
+          <div class="num" id="statYbRange">-</div>
+        </div>
+        <div class="stat">
+          <div class="label">κ(T) の温度依存性</div>
+          <div class="num" id="statDir">-</div>
+        </div>
+      </div>
+
+      <div class="charts-stack">
+        <div class="chart-card-inner">
+          <div class="chart-header">
+            <span class="chart-title">1. 最大収率 Y<sub>B,max</sub>(T) vs. 温度 T</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="ybChart"></canvas>
+          </div>
+        </div>
+
+        <div class="chart-card-inner">
+          <div class="chart-header">
+            <span class="chart-title">2. 速度定数比 κ(T) = k<sub>1</sub>(T)/k<sub>2</sub>(T) vs. 温度 T</span>
+            <label class="toggle-label">
+              <input id="logKappaCheck" type="checkbox" checked />
+              縦軸を対数目盛 (log) にする
+            </label>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="kappaChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="regime-note" id="regimeNote"></div>
+    </main>
+  </div>
+
+  <script>
+    const R = 8.314; // J/(mol*K)
+    const T0 = 300.0; // K 固定
+    const INV_E = 1 / Math.E; // ~0.367879
+
+    const ratioSlider = document.getElementById("ratioSlider");
+    const ratioVal = document.getElementById("ratioVal");
+    const deltaESlider = document.getElementById("deltaESlider");
+    const deltaEVal = document.getElementById("deltaEVal");
+    const tminInput = document.getElementById("tminInput");
+    const tmaxInput = document.getElementById("tmaxInput");
+    const logKappaCheck = document.getElementById("logKappaCheck");
+
+    const statKappaT0 = document.getElementById("statKappaT0");
+    const statYbT0 = document.getElementById("statYbT0");
+    const statYbRange = document.getElementById("statYbRange");
+    const statDir = document.getElementById("statDir");
+    const regimeNote = document.getElementById("regimeNote");
+
+    function calcKappa(T, ratioA, dE_J_mol) {
+      const exponent = -(dE_J_mol / (R * T));
+      const clamped = Math.max(-700, Math.min(700, exponent));
+      return ratioA * Math.exp(clamped);
+    }
+
+    function calcYbMax(kappa) {
+      if (!isFinite(kappa) || kappa <= 0) return 0;
+      if (kappa > 1e12) return 1;
+      const diff = 1 - kappa;
+      if (Math.abs(diff) < 1e-6) {
+        const x = kappa - 1;
+        const lnOverOneMinusK = -1 + 0.5 * x - (x * x) / 3;
+        return Math.exp(lnOverOneMinusK);
+      }
+      const val = Math.pow(kappa, 1 / diff);
+      return isFinite(val) ? Math.max(0, Math.min(1, val)) : (diff < 0 ? 1 : 0);
+    }
+
+    function buildSeries(ratioA, dE_kJ, tMin, tMax) {
+      const dE_J = dE_kJ * 1000;
+      const nPoints = 240;
+      const ybPoints = [];
+      const kappaPoints = [];
+      const step = (tMax - tMin) / nPoints;
+
+      for (let i = 0; i <= nPoints; i++) {
+        const T = tMin + i * step;
+        const xVal = Number(T.toFixed(2));
+        const kappa = calcKappa(T, ratioA, dE_J);
+        const yb = calcYbMax(kappa);
+        ybPoints.push({ x: xVal, y: yb });
+        kappaPoints.push({ x: xVal, y: kappa });
+      }
+      return { ybPoints, kappaPoints };
+    }
+
+    // 1. Y_{B,max}(T) グラフ
+    const ybCtx = document.getElementById("ybChart").getContext("2d");
+    const ybChart = new Chart(ybCtx, {
+      type: "line",
+      data: {
+        datasets: [
+          {
+            label: "Y_{B,max}(T)",
+            data: [],
+            borderColor: "#2563eb",
+            backgroundColor: "rgba(37, 99, 235, 0.08)",
+            borderWidth: 2.5,
+            pointRadius: 0,
+            tension: 0.15
+          },
+          {
+            label: "基準 Y_{B,max} = 0.500",
+            data: [],
+            borderColor: "#dc2626",
+            borderDash: [6, 5],
+            borderWidth: 1.4,
+            pointRadius: 0
+          },
+          {
+            label: "等速度限界 1/e ≈ 0.368",
+            data: [],
+            borderColor: "#0d9488",
+            borderDash: [3, 4],
+            borderWidth: 1.3,
+            pointRadius: 0
+          },
+          {
+            label: "T₀ = 300 K",
+            data: [],
+            type: "scatter",
+            backgroundColor: "#dc2626",
+            borderColor: "#ffffff",
+            borderWidth: 2,
+            pointRadius: 6
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: {
+          mode: "nearest",
+          axis: "x",
+          intersect: false
+        },
+        plugins: {
+          legend: {
+            position: "top",
+            labels: { boxWidth: 16, font: { size: 11.5 } }
+          },
+          tooltip: {
+            callbacks: {
+              label: (item) => {
+                if (item.datasetIndex === 3) {
+                  return `T₀ = ${item.parsed.x} K, Y_B,max = ${item.parsed.y.toFixed(4)}`;
+                }
+                return `${item.dataset.label}: ${item.parsed.y.toFixed(4)} (${(item.parsed.y * 100).toFixed(1)}%)`;
+              },
+              title: (items) => `温度 T = ${items[0].parsed.x} K`
+            }
+          }
+        },
+        scales: {
+          x: {
+            type: "linear",
+            title: { display: true, text: "反応温度 T [K]", font: { weight: "bold" } }
+          },
+          y: {
+            min: 0,
+            max: 1.02,
+            title: { display: true, text: "最大収率 Y_{B,max}(T) [-]", font: { weight: "bold" } }
+          }
+        }
+      }
+    });
+
+    // 2. kappa(T) vs T グラフ
+    const kappaCtx = document.getElementById("kappaChart").getContext("2d");
+    const kappaChart = new Chart(kappaCtx, {
+      type: "line",
+      data: {
+        datasets: [
+          {
+            label: "κ(T) = k₁(T)/k₂(T)",
+            data: [],
+            borderColor: "#0f766e",
+            backgroundColor: "rgba(15, 118, 110, 0.08)",
+            borderWidth: 2.5,
+            pointRadius: 0,
+            tension: 0.15
+          },
+          {
+            label: "κ = 1.0 (k₁ = k₂)",
+            data: [],
+            borderColor: "#64748b",
+            borderDash: [5, 5],
+            borderWidth: 1.4,
+            pointRadius: 0
+          },
+          {
+            label: "T₀ = 300 K",
+            data: [],
+            type: "scatter",
+            backgroundColor: "#dc2626",
+            borderColor: "#ffffff",
+            borderWidth: 2,
+            pointRadius: 6
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: {
+          mode: "nearest",
+          axis: "x",
+          intersect: false
+        },
+        plugins: {
+          legend: {
+            position: "top",
+            labels: { boxWidth: 16, font: { size: 11.5 } }
+          },
+          tooltip: {
+            callbacks: {
+              label: (item) => {
+                if (item.datasetIndex === 2) {
+                  return `T₀ = ${item.parsed.x} K, κ(300) = ${item.parsed.y.toFixed(4)}`;
+                }
+                return `${item.dataset.label}: ${item.parsed.y.toFixed(4)}`;
+              },
+              title: (items) => `温度 T = ${items[0].parsed.x} K`
+            }
+          }
+        },
+        scales: {
+          x: {
+            type: "linear",
+            title: { display: true, text: "反応温度 T [K]", font: { weight: "bold" } }
+          },
+          y: {
+            type: "logarithmic",
+            title: { display: true, text: "速度定数比 κ(T) [-]", font: { weight: "bold" } }
+          }
+        }
+      }
+    });
+
+    function updateSimulation() {
+      const ratioA = Number(ratioSlider.value);
+      const dE_kJ = Number(deltaESlider.value);
+      let tMin = Number(tminInput.value);
+      let tMax = Number(tmaxInput.value);
+
+      if (!isFinite(tMin) || tMin < 10) tMin = 10;
+      if (!isFinite(tMax) || tMax <= tMin + 10) tMax = tMin + 100;
+
+      const signStr = dE_kJ > 0 ? `+${dE_kJ.toFixed(1)}` : dE_kJ.toFixed(1);
+      ratioVal.textContent = ratioA.toFixed(1);
+      deltaEVal.textContent = `${signStr} kJ/mol`;
+
+      const { ybPoints, kappaPoints } = buildSeries(ratioA, dE_kJ, tMin, tMax);
+      const dE_J = dE_kJ * 1000;
+
+      const kappaT0 = calcKappa(T0, ratioA, dE_J);
+      const ybT0 = calcYbMax(kappaT0);
+      const ybMin = calcYbMax(calcKappa(tMin, ratioA, dE_J));
+      const ybMax = calcYbMax(calcKappa(tMax, ratioA, dE_J));
+
+      // Y_{B,max} チャート更新
+      ybChart.data.datasets[0].data = ybPoints;
+      ybChart.data.datasets[1].data = [
+        { x: tMin, y: 0.5 },
+        { x: tMax, y: 0.5 }
+      ];
+      ybChart.data.datasets[2].data = [
+        { x: tMin, y: INV_E },
+        { x: tMax, y: INV_E }
+      ];
+      ybChart.data.datasets[3].data = [{ x: T0, y: ybT0 }];
+      ybChart.options.scales.x.min = tMin;
+      ybChart.options.scales.x.max = tMax;
+      ybChart.update();
+
+      // kappa チャート更新
+      const useLog = logKappaCheck.checked;
+      kappaChart.data.datasets[0].data = kappaPoints;
+      kappaChart.data.datasets[1].data = [
+        { x: tMin, y: 1.0 },
+        { x: tMax, y: 1.0 }
+      ];
+      kappaChart.data.datasets[2].data = [{ x: T0, y: kappaT0 }];
+      kappaChart.options.scales.x.min = tMin;
+      kappaChart.options.scales.x.max = tMax;
+      kappaChart.options.scales.y.type = useLog ? "logarithmic" : "linear";
+      if (useLog) {
+        delete kappaChart.options.scales.y.min;
+      } else {
+        kappaChart.options.scales.y.min = 0;
+      }
+      kappaChart.update();
+
+      // 数値サマリ更新
+      statKappaT0.textContent = kappaT0.toFixed(3);
+      statYbT0.textContent = `${ybT0.toFixed(3)} (${(ybT0 * 100).toFixed(1)}%)`;
+      statYbRange.textContent = `${ybMin.toFixed(2)} / ${ybMax.toFixed(2)}`;
+
+      if (dE_kJ > 0) {
+        statDir.textContent = "高温で κ 増加";
+        regimeNote.innerHTML =
+          `<strong>A₁/A₂ = ${ratioA.toFixed(1)}, E₁ − E₂ = ${signStr} kJ/mol（E₁ &gt; E₂）：</strong>温度 T が上がると主反応（A→B）の速度定数比 κ(T) が増加し、Y<sub>B,max</sub>(T) も高温側で上昇します（T<sub>0</sub> = 300 K で κ = ${kappaT0.toFixed(3)}, Y<sub>B,max</sub> = ${ybT0.toFixed(3)}）。`;
+      } else if (dE_kJ < 0) {
+        statDir.textContent = "低温で κ 増加";
+        regimeNote.innerHTML =
+          `<strong>A₁/A₂ = ${ratioA.toFixed(1)}, E₁ − E₂ = ${signStr} kJ/mol（E₁ &lt; E₂）：</strong>温度 T が下がると κ(T) が増加し、低温側ほど Y<sub>B,max</sub>(T) は高くなります（T<sub>0</sub> = 300 K で κ = ${kappaT0.toFixed(3)}, Y<sub>B,max</sub> = ${ybT0.toFixed(3)}）。`;
+      } else {
+        statDir.textContent = `一定 (κ = ${ratioA.toFixed(1)})`;
+        regimeNote.innerHTML =
+          `<strong>A₁/A₂ = ${ratioA.toFixed(1)}, E₁ − E₂ = 0.0 kJ/mol（E₁ = E₂）：</strong>温度によらず κ(T) = ${ratioA.toFixed(1)} で一定となり、Y<sub>B,max</sub>(T) も ${ybT0.toFixed(3)} で一定です。`;
+      }
+    }
+
+    ratioSlider.addEventListener("input", updateSimulation);
+    deltaESlider.addEventListener("input", updateSimulation);
+    tminInput.addEventListener("change", updateSimulation);
+    tmaxInput.addEventListener("change", updateSimulation);
+    logKappaCheck.addEventListener("change", updateSimulation);
+
+    document.querySelectorAll("button[data-ratio]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        ratioSlider.value = btn.dataset.ratio;
+        updateSimulation();
+      });
+    });
+
+    document.querySelectorAll("button[data-de]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        deltaESlider.value = btn.dataset.de;
+        updateSimulation();
+      });
+    });
+
+    updateSimulation();
+  </script>
+</body>
+</html>
