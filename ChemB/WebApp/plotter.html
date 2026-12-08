@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>熱力学データ（ΔG, ΔH, TΔS）プロット Webアプリ（Canvas純粋実装版）</title>
+  <style>
+    :root {
+      --bg: #f6f8fa;
+      --card: #ffffff;
+      --text: #1f2328;
+      --muted: #57606a;
+      --border: #d0d7de;
+      --accent: #0969da;
+      --accent-soft: #ddf4ff;
+      --dg: #cf222e;
+      --dh: #0969da;
+      --tds: #1a7f37;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: grid;
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.35rem;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 1.05rem;
+    }
+
+    .sub {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .point-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.88rem;
+    }
+
+    .tab-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .unit-toggle {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.9rem;
+    }
+
+    .slider-box {
+      display: grid;
+      gap: 6px;
+      margin-bottom: 16px;
+      padding: 12px;
+      background: var(--bg);
+      border-radius: 8px;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+    }
+
+    .input-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 16px;
+    }
+
+    .group-box {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+
+    .group-title {
+      font-weight: 700;
+      font-size: 0.95rem;
+      margin-bottom: 10px;
+    }
+
+    .fields-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .unit-badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-weight: 400;
+    }
+
+    .field input {
+      width: 100%;
+      padding: 7px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.95rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .field input:focus {
+      outline: 2px solid var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .calc-summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    .calc-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: var(--bg);
+    }
+
+    .calc-label {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .calc-val {
+      font-size: 1.05rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+
+    .chart-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .chart-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .btn-download {
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-download:hover {
+      background: var(--bg);
+      border-color: #8c959f;
+    }
+
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+    }
+
+    canvas#thermoCanvas {
+      width: 100%;
+      height: 380px;
+      display: block;
+      border: 1px solid #eaeef2;
+      border-radius: 8px;
+      background: #ffffff;
+    }
+
+    .tooltip {
+      position: fixed;
+      pointer-events: none;
+      background: rgba(31, 35, 40, 0.94);
+      color: #ffffff;
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      line-height: 1.45;
+      font-variant-numeric: tabular-nums;
+      display: none;
+      z-index: 50;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    th, td {
+      border: 1px solid var(--border);
+      padding: 7px 9px;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    th:first-child, td:first-child {
+      text-align: left;
+    }
+
+    th {
+      background: var(--bg);
+    }
+
+    tr.active-row {
+      background: #f0f7ff;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>熱力学データ（ΔG, ΔH, TΔS）プロット Webアプリ</h1>
+      <p class="sub">
+        0 ℃〜700 ℃（10 ℃刻み）で5点の温度を選び、反応系・生成系の G, H [kJ/mol] と S [J/(mol·K)] を小数含め手入力して ΔG, ΔH, TΔS [kJ/mol] を計算・プロットします（読み込みごとに初期値へリセット）。
+      </p>
+    </div>
+
+    <div class="card">
+      <div class="toolbar">
+        <div class="point-tabs" id="pointTabs"></div>
+        <div class="unit-toggle">
+          <span>横軸単位:</span>
+          <label><input type="radio" name="unit" value="C" checked /> ℃</label>
+          <label><input type="radio" name="unit" value="K" /> K</label>
+        </div>
+      </div>
+
+      <div class="slider-box">
+        <div class="slider-row">
+          <label for="tempSlider"><strong>選択中の温度点:</strong></label>
+          <input id="tempSlider" type="range" min="0" max="700" step="10" value="0" />
+          <span id="tempReadout">0 ℃ (273.15 K)</span>
+        </div>
+      </div>
+
+      <div class="input-grid">
+        <div class="group-box">
+          <div class="group-title">反応系（手入力・小数可）</div>
+          <div class="fields-3">
+            <div class="field">
+              <label for="g_react">G(反応) <span class="unit-badge">[kJ/mol]</span></label>
+              <input id="g_react" type="text" inputmode="decimal" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="h_react">H(反応) <span class="unit-badge">[kJ/mol]</span></label>
+              <input id="h_react" type="text" inputmode="decimal" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="s_react">S(反応) <span class="unit-badge">[J/(mol·K)]</span></label>
+              <input id="s_react" type="text" inputmode="decimal" autocomplete="off" />
+            </div>
+          </div>
+        </div>
+
+        <div class="group-box">
+          <div class="group-title">生成系（手入力・小数可）</div>
+          <div class="fields-3">
+            <div class="field">
+              <label for="g_prod">G(生成) <span class="unit-badge">[kJ/mol]</span></label>
+              <input id="g_prod" type="text" inputmode="decimal" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="h_prod">H(生成) <span class="unit-badge">[kJ/mol]</span></label>
+              <input id="h_prod" type="text" inputmode="decimal" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="s_prod">S(生成) <span class="unit-badge">[J/(mol·K)]</span></label>
+              <input id="s_prod" type="text" inputmode="decimal" autocomplete="off" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="calc-summary">
+        <div class="calc-item">
+          <div class="calc-label">ΔG = G(生成) − G(反応) [kJ/mol]</div>
+          <div class="calc-val" id="outDG">-</div>
+        </div>
+        <div class="calc-item">
+          <div class="calc-label">ΔH = H(生成) − H(反応) [kJ/mol]</div>
+          <div class="calc-val" id="outDH">-</div>
+        </div>
+        <div class="calc-item">
+          <div class="calc-label">TΔS [kJ/mol]（T [K] × ΔS [J/(mol·K)] / 1000）</div>
+          <div class="calc-val" id="outTDS">-</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="chart-header">
+        <h2>温度に対する ΔG, ΔH, TΔS グラフ [kJ/mol]</h2>
+        <div class="chart-actions">
+          <div class="legend">
+            <span class="legend-item"><span class="swatch" style="background:#cf222e;"></span>ΔG</span>
+            <span class="legend-item"><span class="swatch" style="background:#0969da;"></span>ΔH</span>
+            <span class="legend-item"><span class="swatch" style="background:#1a7f37;"></span>TΔS</span>
+          </div>
+          <button type="button" class="btn-download" id="downloadPngBtn">PNGでダウンロード</button>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="thermoCanvas"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>記録・計算一覧（5点）</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>点</th>
+              <th>t [℃]</th>
+              <th>T [K]</th>
+              <th>G(反応) [kJ/mol]</th>
+              <th>H(反応) [kJ/mol]</th>
+              <th>S(反応) [J/(mol·K)]</th>
+              <th>G(生成) [kJ/mol]</th>
+              <th>H(生成) [kJ/mol]</th>
+              <th>S(生成) [J/(mol·K)]</th>
+              <th>ΔG [kJ/mol]</th>
+              <th>ΔH [kJ/mol]</th>
+              <th>TΔS [kJ/mol]</th>
+            </tr>
+          </thead>
+          <tbody id="dataTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="tooltip" id="chartTooltip"></div>
+
+  <script>
+    const KELVIN_OFFSET = 273.15;
+    const inputKeys = ["g_react", "h_react", "s_react", "g_prod", "h_prod", "s_prod"];
+
+    // ページ読み込みのたびに毎回フレッシュな初期状態を生成（永続化なし）
+    function createInitialState() {
+      return {
+        unit: "C",
+        activeIdx: 0,
+        points: [
+          { tempC: 0,   g_react: "-164.7", h_react: "-2.9",  s_react: "592.6", g_prod: "-187.1", h_prod: "-94.2",  s_prod: "340.1" },
+          { tempC: 170, g_react: "-358.7", h_react: "36.2",  s_react: "644.1", g_prod: "-319.7", h_prod: "-67.0",  s_prod: "412.1" },
+          { tempC: 350, g_react: "-15.0",  h_react: "-96.0", s_react: "155.0", g_prod: "-80.0",  h_prod: "-190.0", s_prod: "90.0"  },
+          { tempC: 520, g_react: "-25.0",  h_react: "-90.0", s_react: "160.0", g_prod: "-100.0", h_prod: "-180.0", s_prod: "98.0"  },
+          { tempC: 700, g_react: "-40.0",  h_react: "-80.0", s_react: "168.0", g_prod: "-125.0", h_prod: "-165.0", s_prod: "110.0" }
+        ]
+      };
+    }
+
+    const state = createInitialState();
+
+    function parseDecimal(str) {
+      if (typeof str !== "string") return Number(str);
+      const normalized = str
+        .trim()
+        .replace(/[−－―]/g, "-")
+        .replace(/．/g, ".");
+      if (normalized === "" || normalized === "-" || normalized === "." || normalized === "-.") {
+        return NaN;
+      }
+      const num = Number(normalized);
+      return Number.isFinite(num) ? num : NaN;
+    }
+
+    function fmt(num, digits = 2) {
+      return Number.isFinite(num) ? num.toFixed(digits) : "-";
+    }
+
+    function computeRow(pt) {
+      const tempK = pt.tempC + KELVIN_OFFSET;
+      const gr = parseDecimal(pt.g_react);
+      const hr = parseDecimal(pt.h_react);
+      const sr = parseDecimal(pt.s_react);
+      const gp = parseDecimal(pt.g_prod);
+      const hp = parseDecimal(pt.h_prod);
+      const sp = parseDecimal(pt.s_prod);
+
+      const dG = Number.isFinite(gp) && Number.isFinite(gr) ? gp - gr : NaN;
+      const dH = Number.isFinite(hp) && Number.isFinite(hr) ? hp - hr : NaN;
+      const tDs = Number.isFinite(sp) && Number.isFinite(sr) ? (tempK * (sp - sr)) / 1000 : NaN;
+
+      return { tempK, dG, dH, tDs };
+    }
+
+    function getSortedRows() {
+      return state.points
+        .map((pt, idx) => ({ idx, pt, ...computeRow(pt) }))
+        .sort((a, b) => a.pt.tempC - b.pt.tempC);
+    }
+
+    const canvas = document.getElementById("thermoCanvas");
+    const ctx = canvas.getContext("2d");
+    const tooltip = document.getElementById("chartTooltip");
+    let hitTargets = [];
+
+    function niceRange(minVal, maxVal) {
+      if (!Number.isFinite(minVal) || !Number.isFinite(maxVal)) {
+        return { min: -100, max: 100, step: 50 };
+      }
+      let lo = Math.min(minVal, 0);
+      let hi = Math.max(maxVal, 0);
+      if (lo === hi) {
+        lo -= 10;
+        hi += 10;
+      }
+      const pad = (hi - lo) * 0.1;
+      lo -= pad;
+      hi += pad;
+      const rawStep = (hi - lo) / 6;
+      const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
+      const norm = rawStep / mag;
+      const niceNorm = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10;
+      const step = niceNorm * mag;
+      const min = Math.floor(lo / step) * step;
+      const max = Math.ceil(hi / step) * step;
+      return { min, max, step };
+    }
+
+    function drawCanvasChart() {
+      const dpr = window.devicePixelRatio || 1;
+      const cssWidth = canvas.clientWidth || 800;
+      const cssHeight = canvas.clientHeight || 380;
+      if (canvas.width !== Math.round(cssWidth * dpr) || canvas.height !== Math.round(cssHeight * dpr)) {
+        canvas.width = Math.round(cssWidth * dpr);
+        canvas.height = Math.round(cssHeight * dpr);
+      }
+
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, cssWidth, cssHeight);
+
+      const rows = getSortedRows();
+      const pad = { top: 24, right: 28, bottom: 52, left: 68 };
+      const plotW = Math.max(100, cssWidth - pad.left - pad.right);
+      const plotH = Math.max(80, cssHeight - pad.top - pad.bottom);
+
+      const finiteVals = [];
+      rows.forEach((r) => {
+        if (Number.isFinite(r.dG)) finiteVals.push(r.dG);
+        if (Number.isFinite(r.dH)) finiteVals.push(r.dH);
+        if (Number.isFinite(r.tDs)) finiteVals.push(r.tDs);
+      });
+
+      const { min: yMin, max: yMax, step: yStep } = niceRange(
+        finiteVals.length ? Math.min(...finiteVals) : -100,
+        finiteVals.length ? Math.max(...finiteVals) : 100
+      );
+
+      const xAt = (i) =>
+        rows.length <= 1 ? pad.left + plotW / 2 : pad.left + (i / (rows.length - 1)) * plotW;
+      const yAt = (v) => pad.top + plotH - ((v - yMin) / (yMax - yMin || 1)) * plotH;
+
+      ctx.font = "12px sans-serif";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      for (let v = yMin; v <= yMax + yStep * 0.01; v += yStep) {
+        const y = yAt(v);
+        ctx.strokeStyle = Math.abs(v) < 1e-9 ? "#6e7781" : "#eaeef2";
+        ctx.lineWidth = Math.abs(v) < 1e-9 ? 1.5 : 1;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(pad.left + plotW, y);
+        ctx.stroke();
+
+        ctx.fillStyle = "#57606a";
+        ctx.fillText(Number(v.toFixed(4)).toString(), pad.left - 10, y);
+      }
+
+      ctx.strokeStyle = "#8c959f";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(pad.left, pad.top);
+      ctx.lineTo(pad.left, pad.top + plotH);
+      ctx.lineTo(pad.left + plotW, pad.top + plotH);
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.fillStyle = "#1f2328";
+      rows.forEach((r, i) => {
+        const x = xAt(i);
+        ctx.beginPath();
+        ctx.moveTo(x, pad.top + plotH);
+        ctx.lineTo(x, pad.top + plotH + 5);
+        ctx.stroke();
+
+        const label = state.unit === "C" ? `${r.pt.tempC} ℃` : `${r.tempK.toFixed(1)} K`;
+        ctx.fillText(label, x, pad.top + plotH + 9);
+      });
+
+      ctx.fillStyle = "#57606a";
+      ctx.font = "12px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(
+        state.unit === "C" ? "温度 t [℃]" : "絶対温度 T [K]",
+        pad.left + plotW / 2,
+        cssHeight - 16
+      );
+
+      ctx.save();
+      ctx.translate(16, pad.top + plotH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText("エネルギー変化 [kJ/mol]", 0, 0);
+      ctx.restore();
+
+      const seriesDefs = [
+        { key: "dG", name: "ΔG", color: "#cf222e" },
+        { key: "dH", name: "ΔH", color: "#0969da" },
+        { key: "tDs", name: "TΔS", color: "#1a7f37" }
+      ];
+
+      hitTargets = [];
+
+      seriesDefs.forEach((s) => {
+        ctx.strokeStyle = s.color;
+        ctx.fillStyle = s.color;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        let started = false;
+
+        rows.forEach((r, i) => {
+          const val = r[s.key];
+          if (!Number.isFinite(val)) {
+            started = false;
+            return;
+          }
+          const x = xAt(i);
+          const y = yAt(val);
+          if (!started) {
+            ctx.moveTo(x, y);
+            started = true;
+          } else {
+            ctx.lineTo(x, y);
+          }
+        });
+        ctx.stroke();
+
+        rows.forEach((r, i) => {
+          const val = r[s.key];
+          if (!Number.isFinite(val)) return;
+          const x = xAt(i);
+          const y = yAt(val);
+          const isActive = r.idx === state.activeIdx;
+
+          ctx.beginPath();
+          ctx.arc(x, y, isActive ? 6 : 4.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (isActive) {
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = "#ffffff";
+            ctx.stroke();
+          }
+
+          hitTargets.push({
+            x,
+            y,
+            seriesName: s.name,
+            color: s.color,
+            val,
+            tempC: r.pt.tempC,
+            tempK: r.tempK,
+            pointNo: r.idx + 1
+          });
+        });
+      });
+
+      ctx.restore();
+    }
+
+    function downloadChartAsPng() {
+      const exportCanvas = document.createElement("canvas");
+      exportCanvas.width = canvas.width;
+      exportCanvas.height = canvas.height;
+      const exportCtx = exportCanvas.getContext("2d");
+
+      exportCtx.fillStyle = "#ffffff";
+      exportCtx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+      exportCtx.drawImage(canvas, 0, 0);
+
+      const link = document.createElement("a");
+      link.download = `thermo-plot-${state.unit}.png`;
+      link.href = exportCanvas.toDataURL("image/png");
+      link.click();
+    }
+
+    document.getElementById("downloadPngBtn").addEventListener("click", downloadChartAsPng);
+
+    canvas.addEventListener("mousemove", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+
+      let best = null;
+      let bestDist = 14;
+      for (const t of hitTargets) {
+        const d = Math.hypot(t.x - mx, t.y - my);
+        if (d < bestDist) {
+          bestDist = d;
+          best = t;
+        }
+      }
+
+      if (best) {
+        tooltip.style.display = "block";
+        tooltip.style.left = `${e.clientX + 12}px`;
+        tooltip.style.top = `${e.clientY + 12}px`;
+        tooltip.innerHTML =
+          `<strong>点${best.pointNo}（${best.tempC} ℃ / ${best.tempK.toFixed(2)} K）</strong><br>` +
+          `<span style="color:#ff7b72;">●</span> ${best.seriesName}: <strong>${best.val.toFixed(3)}</strong> kJ/mol`;
+      } else {
+        tooltip.style.display = "none";
+      }
+    });
+
+    canvas.addEventListener("mouseleave", () => {
+      tooltip.style.display = "none";
+    });
+
+    window.addEventListener("resize", drawCanvasChart);
+
+    function renderTabs() {
+      const tabsEl = document.getElementById("pointTabs");
+      tabsEl.innerHTML = "";
+      state.points.forEach((pt, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "tab-btn" + (idx === state.activeIdx ? " active" : "");
+        btn.textContent = `点${idx + 1}: ${pt.tempC} ℃`;
+        btn.addEventListener("click", () => {
+          state.activeIdx = idx;
+          syncAll();
+        });
+        tabsEl.appendChild(btn);
+      });
+    }
+
+    function syncFormFromActivePoint() {
+      const pt = state.points[state.activeIdx];
+      document.getElementById("tempSlider").value = pt.tempC;
+      document.getElementById("tempReadout").textContent =
+        `${pt.tempC} ℃ (${(pt.tempC + KELVIN_OFFSET).toFixed(2)} K)`;
+
+      inputKeys.forEach((key) => {
+        const el = document.getElementById(key);
+        if (document.activeElement !== el) {
+          el.value = pt[key];
+        }
+      });
+
+      const { dG, dH, tDs } = computeRow(pt);
+      document.getElementById("outDG").textContent = `${fmt(dG)} kJ/mol`;
+      document.getElementById("outDH").textContent = `${fmt(dH)} kJ/mol`;
+      document.getElementById("outTDS").textContent = `${fmt(tDs)} kJ/mol`;
+    }
+
+    function syncTable() {
+      const rows = getSortedRows();
+      const tbody = document.getElementById("dataTableBody");
+      tbody.innerHTML = "";
+
+      rows.forEach(({ idx, pt, tempK, dG, dH, tDs }) => {
+        const tr = document.createElement("tr");
+        if (idx === state.activeIdx) tr.className = "active-row";
+        tr.style.cursor = "pointer";
+        tr.addEventListener("click", () => {
+          state.activeIdx = idx;
+          syncAll();
+        });
+
+        tr.innerHTML = `
+          <td>点${idx + 1}</td>
+          <td>${pt.tempC}</td>
+          <td>${tempK.toFixed(2)}</td>
+          <td>${pt.g_react}</td>
+          <td>${pt.h_react}</td>
+          <td>${pt.s_react}</td>
+          <td>${pt.g_prod}</td>
+          <td>${pt.h_prod}</td>
+          <td>${pt.s_prod}</td>
+          <td>${fmt(dG)}</td>
+          <td>${fmt(dH)}</td>
+          <td>${fmt(tDs)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function syncAll() {
+      renderTabs();
+      syncFormFromActivePoint();
+      syncTable();
+      drawCanvasChart();
+    }
+
+    document.getElementById("tempSlider").addEventListener("input", (e) => {
+      const val = Math.round(Number(e.target.value) / 10) * 10;
+      state.points[state.activeIdx].tempC = val;
+      syncAll();
+    });
+
+    inputKeys.forEach((key) => {
+      const el = document.getElementById(key);
+      el.addEventListener("input", (e) => {
+        state.points[state.activeIdx][key] = e.target.value;
+        syncFormFromActivePoint();
+        syncTable();
+        drawCanvasChart();
+      });
+    });
+
+    document.querySelectorAll('input[name="unit"]').forEach((radio) => {
+      radio.addEventListener("change", (e) => {
+        state.unit = e.target.value;
+        drawCanvasChart();
+      });
+    });
+
+    syncAll();
+  </script>
+</body>
+</html>
